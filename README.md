@@ -24,6 +24,42 @@ that will fly for decades on spacecraft that cannot easily be patched.
 
 ## Findings
 
+> **Correction (December 2026).** The v1.2 Triple-KEM models carry the second
+> message (M2) under the pre-shared key (psk) only. They leave out the
+> authenticated-encryption boxes that Fig. 1 of the CANS paper draws around the
+> contents of M2, and that Table 1 of that paper counts. With the boxes modelled
+> as authenticated encryption, three v1.2 statements about the as-published
+> protocol are wrong:
+>
+> - The re-routing in FA-01 does not exist. A second message re-routed from
+>   another rekey fails ground's check (`mc_completes_without_sat`: no trace).
+>   While no psk is revealed, ground's authentication of the spacecraft and key
+>   agreement hold.
+> - Forward secrecy holds, also after the psk leaks.
+> - `desync_by_splice` has no trace, so the pass-end desynchronization has no
+>   second route.
+>
+> A narrower failure remains. If a psk is revealed and the spacecraft accepts
+> rekeys under a second psk for the same ground station, or under the psk of a
+> second ground identity, ground can complete with a key the spacecraft does not
+> hold. A payload in M2 under a key derived from ss_mc (the green box of Fig. 1),
+> together with one psk per pair, closes it.
+>
+> The case with a long-term key update is now also modelled with the boxes, in
+> both readings of the update box (sealed under a key derived from the psk and
+> ss_sat, or under the session key k). Every property holds in both readings,
+> psk leaks included.
+>
+> FB-01, its four-message fix and FA-02 are unaffected. FC-01 is restated: the
+> E2EQSS key survives a broken ECDH leg but not a broken ML-KEM against an active
+> adversary. The earlier label "hybrid for confidentiality" is withdrawn, because
+> no lemma here checks the case of a passive adversary with ML-KEM broken.
+>
+> The v1.2 models stay here unchanged, as the reading in which the boxes give
+> confidentiality only. The boxed models, their pre-registered predictions and
+> the prover output will be published with the journal version of this analysis.
+> Until then they are available from the author on request.
+
 Every Triple-KEM and Dual-KEM result is checked on two versions of the
 protocol: **as published** (Fig. 1 of the CANS paper, without a long-term key
 update: the second message carries only the two ciphertexts) and **with a
@@ -33,11 +69,11 @@ v1.1 checked only the second version and presented it as Fig. 1; see
 
 | # | Result | Nature |
 |---|---|---|
-| FA-01 | **As published:** key secrecy, post-compromise security (after psk compromise) and the spacecraft's authentication of ground hold. Ground's authentication of the spacecraft and key agreement do **not**, even with no key compromised: ground receives nothing from the spacecraft that it can check, so a genuine second message re-routed into another ground session makes ground complete a rekey the spacecraft never ran. Forward secrecy holds while the psk is secret and fails once it leaks. **With the confirmation added:** all seven lemmas verify | Precise, mechanized; the confirmed version corroborates the BR′ proof |
+| FA-01 | **Superseded for the as-published protocol; see the correction above.** **As published:** key secrecy, post-compromise security (after psk compromise) and the spacecraft's authentication of ground hold. Ground's authentication of the spacecraft and key agreement do **not**, even with no key compromised: ground receives nothing from the spacecraft that it can check, so a genuine second message re-routed into another ground session makes ground complete a rekey the spacecraft never ran. Forward secrecy holds while the psk is secret and fails once it leaks. **With the confirmation added:** all seven lemmas verify | Precise, mechanized; the confirmed version corroborates the BR′ proof |
 | FA-02 | Dual-KEM loses responder authentication, and once the pre-shared key is compromised loses post-compromise security entirely — on both versions | Boundary made precise, with attack traces |
 | **FB-01** | **Triple-KEM permits a rekey desynchronization under space channel constraints: one lost key confirmation across a closing pass window leaves ground on the new key and the spacecraft on the old one, and the proposal defines no recovery step. Holds on both versions; the added confirmation does not remove it** | **Availability, mechanized** |
-| FB-01 fix | A four-message variant — the spacecraft acknowledges activation, ground activates only on the acknowledgement, the spacecraft keeps the old key until the first frame under the new one — closes FB-01 on both versions, and on the published one also closes the re-routing above. The fourth message alone does not: a lost acknowledgement leaves the spacecraft ahead of ground | Mitigation, mechanized |
-| FC-01 | E2EQSS is hybrid for confidentiality but **not** for authentication: its certificates sign only static keys, so a broken ML-KEM lets an adversary replay a certificate with its own ephemerals | Finding, confirmed constructively |
+| FB-01 fix | A four-message variant — the spacecraft acknowledges activation, ground activates only on the acknowledgement, the spacecraft keeps the old key until the first frame under the new one — closes FB-01 on both versions, and on the published one also closes the re-routing above (with the boxes of Fig. 1 that re-routing does not occur; see the correction above). The fourth message alone does not: a lost acknowledgement leaves the spacecraft ahead of ground | Mitigation, mechanized |
+| FC-01 | E2EQSS is **not** hybrid for authentication (restated; see the correction above): its certificates sign only static keys, so a broken ML-KEM lets an adversary replay a certificate with its own ephemerals | Finding, confirmed constructively |
 
 **FB-01 is the one with operational consequences.** It requires no cryptographic
 compromise — the witness trace is one undelivered message, with no key reveal

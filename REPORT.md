@@ -6,6 +6,42 @@
 
 ---
 
+> **Correction (December 2026).** The v1.2 Triple-KEM models carry the second
+> message (M2) under the pre-shared key (psk) only. They leave out the
+> authenticated-encryption boxes that Fig. 1 of the CANS paper draws around the
+> contents of M2, and that Table 1 of that paper counts. With the boxes modelled
+> as authenticated encryption, three v1.2 statements about the as-published
+> protocol are wrong:
+>
+> - The re-routing in FA-01 does not exist. A second message re-routed from
+>   another rekey fails ground's check (`mc_completes_without_sat`: no trace).
+>   While no psk is revealed, ground's authentication of the spacecraft and key
+>   agreement hold.
+> - Forward secrecy holds, also after the psk leaks.
+> - `desync_by_splice` has no trace, so the pass-end desynchronization has no
+>   second route.
+>
+> A narrower failure remains. If a psk is revealed and the spacecraft accepts
+> rekeys under a second psk for the same ground station, or under the psk of a
+> second ground identity, ground can complete with a key the spacecraft does not
+> hold. A payload in M2 under a key derived from ss_mc (the green box of Fig. 1),
+> together with one psk per pair, closes it.
+>
+> The case with a long-term key update is now also modelled with the boxes, in
+> both readings of the update box (sealed under a key derived from the psk and
+> ss_sat, or under the session key k). Every property holds in both readings,
+> psk leaks included.
+>
+> FB-01, its four-message fix and FA-02 are unaffected. FC-01 is restated: the
+> E2EQSS key survives a broken ECDH leg but not a broken ML-KEM against an active
+> adversary. The earlier label "hybrid for confidentiality" is withdrawn, because
+> no lemma here checks the case of a passive adversary with ML-KEM broken.
+>
+> The v1.2 models stay here unchanged, as the reading in which the boxes give
+> confidentiality only. The boxed models, their pre-registered predictions and
+> the prover output will be published with the journal version of this analysis.
+> Until then they are available from the author on request.
+
 ## 1. Summary
 
 SDLS-EP today uses symmetric cryptography with pre-shared keys only: a compromised key cannot be replaced, so key compromise is permanent for the mission, and there is no post-compromise security. Two proposals aim to fix this:
@@ -19,7 +55,7 @@ This report contributes independent Tamarin models and machine-checked results. 
 
 | # | Result | Nature |
 |---|--------|--------|
-| FA-01 | **As published:** key secrecy, post-compromise security (after psk compromise) and SAT's authentication of MC hold. MC's authentication of SAT and key agreement do **not**, even with no key compromised: MC receives nothing from SAT that it can check, so a genuine M2 re-routed from another rekey session makes MC complete a rekey SAT never ran. Forward secrecy holds while the psk is secret and fails once it leaks. **With the SAT→MC confirmation added:** all seven properties verify. | Mechanized, both versions (§3.2). |
+| FA-01 | **Superseded for the as-published protocol; see the correction above.** **As published:** key secrecy, post-compromise security (after psk compromise) and SAT's authentication of MC hold. MC's authentication of SAT and key agreement do **not**, even with no key compromised: MC receives nothing from SAT that it can check, so a genuine M2 re-routed from another rekey session makes MC complete a rekey SAT never ran. Forward secrecy holds while the psk is secret and fails once it leaks. **With the SAT→MC confirmation added:** all seven properties verify. | Mechanized, both versions (§3.2). |
 | FA-02 | Dual-KEM loses responder authentication (as the authors state) and, once the pre-shared key is compromised, loses post-compromise security entirely — the adversary impersonates the satellite by encapsulating to public keys it can read. Identical on both versions. | Boundary made precise, with attack traces. |
 | **FB-01** | **Triple-KEM permits a rekey desynchronization under space channel constraints (pass window + no abort-and-retry): a single lost key-confirmation leaves mission control on the new key and the spacecraft on the old one, and the proposal defines no recovery step. Requires no cryptographic compromise, is invisible to the BR' proof, and holds on both versions: the SAT→MC confirmation does not remove it.** | **Availability, mechanized (§4).** |
 | FB-01 fix | A four-message variant (spacecraft acknowledges; mission control activates only on the acknowledgement; spacecraft keeps the old key until the first frame under the new one) closes FB-01 on both versions, and on the published one also closes the re-routing in FA-01. The fourth message alone does not suffice: a lost acknowledgement leaves the spacecraft ahead of mission control (two generals), which is safe only because the old key is kept. | Mitigation, mechanized (§4.5). |
@@ -70,6 +106,8 @@ k     = KDF(psk, ss_sat, ss_e, ss_mc, th)
 Dual-KEM is Triple-KEM with `c_sat` (and the optional `pk_sat_new`) removed, so `k = KDF(psk, ss_e, ss_mc, th)` has no `ss_sat` term.
 
 ### 3.2 Results — Triple-KEM
+
+*Superseded for the as-published protocol: see the correction at the top of this report.*
 
 | Lemma | As published | With SAT→MC confirmation |
 |-------|--------------|--------------------------|
@@ -290,6 +328,8 @@ Mutual authentication via ML-DSA-65 X.509 certificates (the `signing` builtin) i
 This already goes materially beyond what the E2EQSS authors report (replay and MITM only): it adds machine-checked key secrecy, injective-style agreement, and both directions of the hybrid question.
 
 ### 5.3 Finding FC-01 — the ECDH leg does not protect confidentiality when ML-KEM breaks
+
+*The label "hybrid for confidentiality" used elsewhere is withdrawn: see the correction at the top of this report.*
 
 The remaining direction — does the ECDH leg protect the key when ML-KEM is broken? — did not terminate in the full `e2eqss.spthy` under the default heuristic, alternative built-in heuristics, or a custom proof oracle, in either its all-traces or exists-trace form. It is instead **confirmed constructively** in an isolated model, [`models/e2eqss_fc01.spthy`](models/e2eqss_fc01.spthy): the full handshake trimmed to the attack-relevant rules, with the ECDH-leg-reveal and long-term-key-reveal rules deliberately removed so that any trace found has the ECDH leg intact and no long-term key compromised.
 
